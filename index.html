@@ -445,7 +445,8 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden){last=now;re
 addEventListener('pointermove',e=>{aim=[(e.clientX-innerWidth/2)/innerHeight,e.clientY/innerHeight-.5]});document.addEventListener('pointerleave',()=>aim=null);
 
 /* ---------- Sound: glass tones falling with the light ---------- */
-let ac=null,bus=null,sound=true;
+// The bells ring only for the first walk through the glass, and when a link or a friend's pane is sent
+let ac=null,bus=null,sound=true,rang=false;
 function audio(){if(!ac){ac=new(window.AudioContext||webkitAudioContext)();bus=ac.createGain();const c=ac.createConvolver(),m=ac.sampleRate*4|0,b=ac.createBuffer(2,m,ac.sampleRate);for(let k=0;k<2;k++){const d=b.getChannelData(k);for(let j=0;j<m;j++)d[j]=(Math.random()*2-1)*Math.pow(1-j/m,2.6)}c.buffer=b;const w=ac.createGain();w.gain.value=.5;bus.connect(c);c.connect(w);w.connect(ac.destination);const y=ac.createGain();y.gain.value=.25;bus.connect(y);y.connect(ac.destination)}}
 function chime(n=12,up=0){if(!sound)return;try{audio();ac.resume();const sc=[0,2,4,7,11,14,16,19,23,26,28,31];for(let i=0;i<n;i++){const t=ac.currentTime+i*.085+Math.random()*.03,f=(up?330:293.66)*Math.pow(2,sc[(up?i:n-1-i)%12]/12),o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.05,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+2.2);o.connect(g).connect(bus);o.start(t);o.stop(t+2.3)}}catch{}}
 
@@ -464,7 +465,7 @@ function place(){const l=layout();[...$('panes').children].forEach((b,i)=>{const
 function reveal(v){$('kept').hidden=!online||!['home','ask'].includes(v);$('th').classList.toggle('on',['home','ask','own'].includes(v));$('whose').classList.toggle('on',['paint','words','read'].includes(v));const e=$(v);e.hidden=false;e.classList.remove('done');void e.offsetWidth;e.classList.add('lit');setTimeout(()=>{if(view===v)e.classList.add('done')},calm?0:3300)}
 // One move, no cut: the camera turns and glides through the window while one view melts into the next
 let kn=0;const soft=(k,a,b)=>{k=clamp((k-a)/(b-a),0,1);return k*k*k*(k*(6*k-15)+10)};
-async function go(v,opt={}){if(busy)return;busy=true;const old=view,vs0=L.vs,dir=turn=-turn,from=layout(),held=opt.carry?[opt.carry]:shown();chime(12);
+async function go(v,opt={}){if(busy)return;busy=true;const old=view,vs0=L.vs,dir=turn=-turn,from=layout(),held=opt.carry?[opt.carry]:shown();if(!rang){rang=true;chime(12)}
  $('kept').hidden=true;$('whose').classList.remove('on');$('th').classList.toggle('on',['home','ask','own'].includes(v)&&$('th').classList.contains('on'));const o=$(old);o.classList.remove('done');void o.offsetWidth;o.classList.remove('lit');$('panes').replaceChildren();$('pad').hidden=true;
  view=v;if(v==='own'||v==='home')cur=null;cutTo=v==='paint'?0:1;if(!opt.set)cut=cutTo;cutGo=false;
  const c0=K.c.slice(),t0=K.tilt,s0=K.B.cam[4],c1=camFor(v),same=s0===c1[4];K.A=K.B;front=1-front;K.B=build(front,c1,rectsNow(),shown(),cut);K.wA=1;K.wB=0;K.mx=0;K.dr=0;
@@ -505,7 +506,7 @@ $('see').onclick=()=>{example=true;go('own')};$('exB').onclick=async()=>{if(busy
   await go('home');own=null;note='';history.replaceState(null,'',pageURL());return}go('home',{back:1}).then(()=>example=false)};
 const say=t=>{note=t;fill('own');place();clearTimeout(say.t);say.t=setTimeout(()=>{note='';if(view==='own')fill('own'),place()},6000)};
 const copy=async(t,ok)=>{try{await navigator.clipboard.writeText(t);say(ok)}catch{prompt('Copy this link',t)}};
-$('share').onclick=async()=>{const url=pageURL()+'?w='+own.id;if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({title:own.name+'’s window',text:'Paint a pane in my window',url});return}catch(e){if(e.name==='AbortError')return}}copy(url,'Link copied. Send it to your friends, or put it in your story.')};
+$('share').onclick=async()=>{chime(6,1);const url=pageURL()+'?w='+own.id;if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({title:own.name+'’s window',text:'Paint a pane in my window',url});return}catch(e){if(e.name==='AbortError')return}}copy(url,'Link copied. Send it to your friends, or put it in your story.')};
 $('mykey').onclick=()=>copy(pageURL()+'?w='+own.id+'#k='+own.key,'Private link copied. Keep it to yourself: it opens your window on any device.');
 $('nm').oninput=()=>$('nm').setCustomValidity('');
 $('askF').onsubmit=async e=>{e.preventDefault();const name=$('nm').value.trim(),b=$('askF').querySelector('.go');if(!name||busy||b.disabled)return;example=false;
@@ -516,7 +517,7 @@ $('add').onclick=()=>go('paint');$('paintB').onclick=()=>go('own',{back:1});$('n
 $('wordsF').onsubmit=async e=>{e.preventDefault();const t=$('tx').value.trim(),f=$('fr').value.trim(),b=$('wordsF').querySelector('.go'),bad=m=>{$('tx').setCustomValidity(m);$('tx').reportValidity()};if(!t||busy||b.disabled)return;const n={s:draft.s,t,f};
  if(online){b.disabled=true;try{n.i=await ask('add_pane',{p_window:own.id,p_strokes:slim(draft.s),p_words:t,p_author:f})}catch(x){if(x.message!=='unread')return bad(x.message==='full'?'This window is full.':x.message==='no_window'?'This window has been closed.':'No connection. Your pane is still here, try again.')}finally{b.disabled=false}
   if(guest())note=`Your pane is set. Only ${own.name} can read your words.`}
- own.pieces.push(n);if(!save()){own.pieces.pop();return bad('This browser is full. Remove a pane first.')}draft={s:[],t:'',f:''};$('tx').value=$('fr').value='';tools();go('own',{carry:n})};
+ own.pieces.push(n);if(!save()){own.pieces.pop();return bad('This browser is full. Remove a pane first.')}draft={s:[],t:'',f:''};$('tx').value=$('fr').value='';tools();if(guest())chime(6,1);go('own',{carry:n})};
 $('tx').oninput=()=>$('tx').setCustomValidity('');
 $('rdB').onclick=()=>go('own',{back:1});twice($('rdD'),'Remove it?',async()=>{if(busy)return;const c=cur;if(online)try{await ask('remove_pane',{p_window:own.id,p_key:own.key,p_pane:c.i})}catch{$('rdF').textContent='No connection. Try again.';return}own.pieces=own.pieces.filter(p=>p!==c);save();go('own')});
 twice($('reset'),'Erase everything?',async()=>{if(busy)return;if(online){try{await ask('close_window',{p_window:own.id,p_key:own.key})}catch{return say('No connection. Try again.')}keep(null)}go('home').then(()=>{own=null;note='';try{localStorage.removeItem(KEY)}catch{}})});
@@ -525,7 +526,7 @@ $('mute').onclick=()=>{sound=!sound;$('mute').textContent=sound?'Sound on':'Soun
 
 /* ---------- Three lights ---------- */
 function dyeTo(i,ms=1800){th=i;document.documentElement.dataset.th=i;dyes.forEach((b,k)=>b.setAttribute('aria-pressed',k===i));const a=dye.slice(),z=[...DYE[i].m,...DYE[i].t];if(!ms){dye=z;redraw=true;return}
- chime(6,1);const s0=!busy;tween(ms,k=>{dye=a.map((v,j)=>mix(v,z[j],ease(k)));if(s0&&!busy)L.sun=k<1?.35*Math.pow(Math.sin(Math.PI*k),2):0})}
+ const s0=!busy;tween(ms,k=>{dye=a.map((v,j)=>mix(v,z[j],ease(k)));if(s0&&!busy)L.sun=k<1?.35*Math.pow(Math.sin(Math.PI*k),2):0})}
 const dyes=DYE.map((d,i)=>{const b=document.createElement('button');b.title=d.n;b.setAttribute('aria-label',d.n+' light');b.innerHTML='<i></i>';b.onclick=()=>{if(i===th)return;dyeTo(i);if(own&&!example&&!guest()){own.th=i;save();if(online)ask('set_light',{p_window:own.id,p_key:own.key,p_light:i}).catch(()=>{})}};$('th').append(b);return b});dyeTo(0,0);
 
 /* ---------- Tall image ---------- */
