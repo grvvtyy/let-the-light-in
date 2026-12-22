@@ -342,12 +342,14 @@ const S=(c,w,...p)=>({c,w,p}),EX=(()=>{const r=(s=>()=>(s=(s*16807)%2147483647)/
 const OLD=['#1f4fe0','#d3122f','#ffbf33','#12a06a','#7a35d6','#f277a6','#19b9c4'];
 /* ---------- Online: windows live in a small database that only answers a few questions ---------- */
 const CFG=JSON.parse($('cfg').textContent),online=!!CFG.url,MINE='let-the-light-in',ID=/^[a-z0-9]{8,32}$/;
-async function ask(fn,args){const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);try{const r=await fetch(CFG.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:CFG.key,'Content-Type':'application/json'},body:JSON.stringify(args),signal:c.signal}),j=await r.json().catch(()=>null);if(!r.ok)throw Error(j?.message||'offline');return j}finally{clearTimeout(t)}}
+// A reply that is cut or late is never read as "no such window": it throws 'unread', and looking is tried again
+async function ask(fn,args){const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);try{const r=await fetch(CFG.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:CFG.key,'Content-Type':'application/json'},body:JSON.stringify(args),signal:c.signal});if(!r.ok)throw Error((await r.json().catch(()=>null))?.message||'offline');if(r.status===204)return null;try{return JSON.parse(await r.text())}catch{throw Error('unread')}}finally{clearTimeout(t)}}
+async function look3(fn,args){for(let i=0;;i++)try{return await ask(fn,args)}catch(x){if(i===2)throw x;await new Promise(r=>setTimeout(r,700*(i+1)))}}
 const mine=()=>{try{const m=JSON.parse(localStorage.getItem(MINE));return m&&ID.test(m.id)&&m.key?m:null}catch{return null}},keep=m=>{try{m?localStorage.setItem(MINE,JSON.stringify(m)):localStorage.removeItem(MINE)}catch{}};
 // Paintings come from other people: only plain strokes get through
 const clean=a=>(Array.isArray(a)?a:[]).slice(0,600).filter(k=>k&&typeof k.c==='string'&&/^#[0-9a-f]{6}$/i.test(k.c)&&Array.isArray(k.p)&&k.p.length>1&&k.p.every(Number.isFinite)).map(k=>({c:k.c,w:clamp(+k.w||.01,.002,.5),p:k.p.slice(0,k.p.length&~1).map(v=>clamp(v,-1,2))}));
 const toOwn=(j,key)=>({id:j.id,key:key||'',name:String(j.name).slice(0,24),th:clamp(j.light|0,0,2),pieces:j.panes.slice(0,24).map(p=>({i:p.i,s:clean(p.s),t:p.t||'',f:p.f||''}))});
-const fetchWindow=async(id,key)=>{const j=await ask(key?'read_window':'see_window',key?{p_window:id,p_key:key}:{p_window:id});return j&&toOwn(j,key)};
+const fetchWindow=async(id,key)=>{const j=await look3(key?'read_window':'see_window',key?{p_window:id,p_key:key}:{p_window:id});return j&&toOwn(j,key)};
 const pageURL=()=>location.origin+location.pathname,guest=()=>online&&!!own&&!own.key&&!example;
 // Long doodles are thinned until they travel light
 const slim=a=>{let q=a.map(k=>({c:k.c,w:k.w,p:k.p.map(v=>+v.toFixed(3))}));for(let i=0;i<8&&JSON.stringify(q).length>70000;i++)q=q.map(k=>({...k,p:k.p.length<9?k.p:k.p.filter((_,j)=>(j>>1)%2===0||j>=k.p.length-2)}));return q};
@@ -512,7 +514,7 @@ $('askF').onsubmit=async e=>{e.preventDefault();const name=$('nm').value.trim(),
  catch(x){b.disabled=false;$('nm').setCustomValidity(x.message==='busy'?'Too many windows are opening right now. Try again in a while.':'No connection. Try again.');$('nm').reportValidity()}};
 $('add').onclick=()=>go('paint');$('paintB').onclick=()=>go('own',{back:1});$('next').onclick=()=>go('words',{set:true});$('wordsB').onclick=()=>go('paint',{set:true,back:1});
 $('wordsF').onsubmit=async e=>{e.preventDefault();const t=$('tx').value.trim(),f=$('fr').value.trim(),b=$('wordsF').querySelector('.go'),bad=m=>{$('tx').setCustomValidity(m);$('tx').reportValidity()};if(!t||busy||b.disabled)return;const n={s:draft.s,t,f};
- if(online){b.disabled=true;try{n.i=await ask('add_pane',{p_window:own.id,p_strokes:slim(draft.s),p_words:t,p_author:f})}catch(x){return bad(x.message==='full'?'This window is full.':x.message==='no_window'?'This window has been closed.':'No connection. Your pane is still here, try again.')}finally{b.disabled=false}
+ if(online){b.disabled=true;try{n.i=await ask('add_pane',{p_window:own.id,p_strokes:slim(draft.s),p_words:t,p_author:f})}catch(x){if(x.message!=='unread')return bad(x.message==='full'?'This window is full.':x.message==='no_window'?'This window has been closed.':'No connection. Your pane is still here, try again.')}finally{b.disabled=false}
   if(guest())note=`Your pane is set. Only ${own.name} can read your words.`}
  own.pieces.push(n);if(!save()){own.pieces.pop();return bad('This browser is full. Remove a pane first.')}draft={s:[],t:'',f:''};$('tx').value=$('fr').value='';tools();go('own',{carry:n})};
 $('tx').oninput=()=>$('tx').setCustomValidity('');
