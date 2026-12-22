@@ -13,7 +13,7 @@
 <meta name="theme-color" content="#1a0605">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 30V15a12 12 0 0 1 24 0v15z' fill='%23d3122f' stroke='%23140806' stroke-width='2'/%3E%3Cpath d='M16 3v27M4 17h24' stroke='%23140806' stroke-width='2'/%3E%3Ccircle cx='16' cy='17' r='6' fill='%23ffbf33' stroke='%23140806' stroke-width='2'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pinyon+Script&family=Tenor+Sans&display=swap">
+<style>@font-face{font-family:'Pinyon Script';src:url(fonts/pinyon-script.woff2) format('woff2');font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122}@font-face{font-family:'Pinyon Script';src:url(fonts/pinyon-script-ext.woff2) format('woff2');font-display:swap;unicode-range:U+0100-0130,U+0132-0151,U+0154-02BA,U+1E00-1E9F,U+1EF2-1EFF}@font-face{font-family:'Tenor Sans';src:url(fonts/tenor-sans.woff2) format('woff2');font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122}@font-face{font-family:'Tenor Sans';src:url(fonts/tenor-sans-ext.woff2) format('woff2');font-display:swap;unicode-range:U+0100-0130,U+0132-0151,U+0154-02BA,U+1E00-1E9F,U+1EF2-1EFF}</style>
 <style>
 :root{color-scheme:dark;--ink:#fff}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
@@ -66,6 +66,7 @@ form{margin:0}#askF{width:min(340px,84vw);display:grid;gap:26px;justify-items:ce
 label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #pad{position:fixed;touch-action:none;cursor:crosshair}
 #panes button{position:fixed;padding:0;min-height:0;border-radius:3px}
+#kept{position:fixed;right:max(18px,2vw);bottom:8px;z-index:3;font-size:15px;text-shadow:0 0 3px #000,0 0 8px #000,0 0 16px #000}#keptD p{margin:0 0 14px;font-size:17px;line-height:1.5}
 #mute{position:fixed;right:max(18px,2vw);top:10px;z-index:3;text-shadow:0 0 3px #000,0 0 8px #000,0 0 16px #000}
 #tools{gap:10px 20px}
 .sws{display:flex;flex-wrap:wrap;justify-content:center}
@@ -118,10 +119,12 @@ dialog{background:#0b0812;color:#fff;border:0;padding:22px;width:min(92vw,380px)
 
 <p id="whose" class="sc"></p>
 <div id="th" role="group" aria-label="Colour of the light"></div>
+<button id="kept" hidden>What is kept?</button>
+<dialog id="keptD" aria-label="What is kept"><p>The name you give, your painting and your words are kept in a database in Paris, until the owner of the window erases them.</p><p>Anyone with the link can see the paintings. The words are shown only to the owner. The person who runs this site could technically read them too, so keep real secrets for real life.</p><p>No account, no advertising, no tracking.</p><div class="row"><button class="go" id="keptX">Close</button></div></dialog>
 <div id="pad" hidden></div><div id="panes"></div>
 <dialog id="dlg" aria-label="Your image"><img id="pic" alt="Your window as a tall image"><p id="picP" class="dim">On a phone, press and hold the image to save it.</p><div class="row"><button class="go" id="save" hidden>Save</button><button id="shut">Close</button></div></dialog>
 
-<script id="cfg" type="application/json">{"url": "", "key": ""}</script>
+<script id="cfg" type="application/json">{"url": "https://oqldlkqbvwyqvduwszqe.supabase.co", "key": "sb_publishable_CLbFKtFjs6jN_BxWEn0zFg_IScDme6T"}</script>
 <script id="common" type="x-shader">#version 300 es
 precision highp float;precision highp int;
 float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -456,11 +459,11 @@ function fill(v){
  if(v==='read'){const s=sealed();const u=g&&!cur.t;$('rdT').textContent=s?'Sealed until January 1.':u?`Only ${nm} can read these words.`:cur.t;$('rdF').textContent=s||u?'':cur.f||'Anonymous';$('rdD').hidden=example||g}
  if(v==='own'){$('panes').replaceChildren(...panes().slice(0,24).map((p,i)=>{const b=document.createElement('button');b.setAttribute('aria-label','Read the pane from '+(p.f||'someone'));b.onclick=()=>{cur=p;go('read')};return b}))}else $('panes').replaceChildren()}
 function place(){const l=layout();[...$('panes').children].forEach((b,i)=>{const r=l[i];if(r)b.style.cssText=`left:${r[0]-r[2]}px;top:${r[1]-r[3]}px;width:${r[2]*2}px;height:${r[3]*2}px`});PAD=view==='paint'?l[0]:null;$('pad').hidden=!PAD;if(PAD)$('pad').style.cssText=`left:${PAD[0]-PAD[2]}px;top:${PAD[1]-PAD[3]}px;width:${PAD[2]*2}px;height:${PAD[3]*2}px`}
-function reveal(v){$('th').classList.toggle('on',['home','ask','own'].includes(v));$('whose').classList.toggle('on',['paint','words','read'].includes(v));const e=$(v);e.hidden=false;e.classList.remove('done');void e.offsetWidth;e.classList.add('lit');setTimeout(()=>{if(view===v)e.classList.add('done')},calm?0:3300)}
+function reveal(v){$('kept').hidden=!online||!['home','ask'].includes(v);$('th').classList.toggle('on',['home','ask','own'].includes(v));$('whose').classList.toggle('on',['paint','words','read'].includes(v));const e=$(v);e.hidden=false;e.classList.remove('done');void e.offsetWidth;e.classList.add('lit');setTimeout(()=>{if(view===v)e.classList.add('done')},calm?0:3300)}
 // One move, no cut: the camera turns and glides through the window while one view melts into the next
 let kn=0;const soft=(k,a,b)=>{k=clamp((k-a)/(b-a),0,1);return k*k*k*(k*(6*k-15)+10)};
 async function go(v,opt={}){if(busy)return;busy=true;const old=view,vs0=L.vs,dir=turn=-turn,from=layout(),held=opt.carry?[opt.carry]:shown();chime(12);
- $('whose').classList.remove('on');$('th').classList.toggle('on',['home','ask','own'].includes(v)&&$('th').classList.contains('on'));const o=$(old);o.classList.remove('done');void o.offsetWidth;o.classList.remove('lit');$('panes').replaceChildren();$('pad').hidden=true;
+ $('kept').hidden=true;$('whose').classList.remove('on');$('th').classList.toggle('on',['home','ask','own'].includes(v)&&$('th').classList.contains('on'));const o=$(old);o.classList.remove('done');void o.offsetWidth;o.classList.remove('lit');$('panes').replaceChildren();$('pad').hidden=true;
  view=v;if(v==='own'||v==='home')cur=null;cutTo=v==='paint'?0:1;if(!opt.set)cut=cutTo;cutGo=false;
  const c0=K.c.slice(),t0=K.tilt,s0=K.B.cam[4],c1=camFor(v),same=s0===c1[4];K.A=K.B;front=1-front;K.B=build(front,c1,rectsNow(),shown(),cut);K.wA=1;K.wB=0;K.mx=0;K.dr=0;
  // The pane both views share, if there is one, is carried across
@@ -515,6 +518,7 @@ $('wordsF').onsubmit=async e=>{e.preventDefault();const t=$('tx').value.trim(),f
 $('tx').oninput=()=>$('tx').setCustomValidity('');
 $('rdB').onclick=()=>go('own',{back:1});twice($('rdD'),'Remove it?',async()=>{if(busy)return;const c=cur;if(online)try{await ask('remove_pane',{p_window:own.id,p_key:own.key,p_pane:c.i})}catch{$('rdF').textContent='No connection. Try again.';return}own.pieces=own.pieces.filter(p=>p!==c);save();go('own')});
 twice($('reset'),'Erase everything?',async()=>{if(busy)return;if(online){try{await ask('close_window',{p_window:own.id,p_key:own.key})}catch{return say('No connection. Try again.')}keep(null)}go('home').then(()=>{own=null;note='';try{localStorage.removeItem(KEY)}catch{}})});
+$('kept').onclick=()=>$('keptD').showModal();$('keptX').onclick=()=>$('keptD').close();
 $('mute').onclick=()=>{sound=!sound;$('mute').textContent=sound?'Sound on':'Sound off';$('mute').setAttribute('aria-pressed',sound);if(!sound&&ac)ac.suspend()};
 
 /* ---------- Three lights ---------- */

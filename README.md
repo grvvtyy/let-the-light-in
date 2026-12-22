@@ -18,5 +18,6 @@ You open a window in your name and share its link. Each friend paints a pane, ad
 | `index.html` | The whole site: page, shaders and logic |
 | `supabase/schema.sql` | Tables, access rules and functions |
 | `preview.jpg` | The image shown when a link is shared |
+| `fonts/` | Pinyon Script and Tenor Sans, both under the SIL Open Font License |
 
 Idea and art direction by [grvvtyy](https://github.com/grvvtyy). Code written with Claude.
